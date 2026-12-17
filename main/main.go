@@ -58,7 +58,7 @@ func main() {
 
 	if cfg.BackupRaw() {
 		backupRawStart := time.Now()
-		err := backupRawFiles(logger, sortingService)
+		err := backupRawFiles(logger, sortingService, cfg.LocalRawPath())
 		if err != nil {
 			logger.Error("Failed to backup raw files", zap.Error(err))
 			return

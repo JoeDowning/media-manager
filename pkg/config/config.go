@@ -59,7 +59,7 @@ func parsePathConfig(pathCfg string) (pathConfig, error) {
 			rawPath:         "/Volumes/EOS_DIGITAL/DCIM",
 			localRawPath:    "/Users/downing/Pictures/raw",
 			localEditedPath: "/Users/downing/Pictures/edited",
-			backupPath:      "/Volumes/Seagate new/sorted",
+			backupPath:      "/Volumes/seagate1/sorted",
 		}, nil
 	default:
 		return pathConfig{}, fmt.Errorf("unknown path config: %s, choose from [default]", pathCfg)

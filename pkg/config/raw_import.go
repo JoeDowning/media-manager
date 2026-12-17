@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -19,30 +20,51 @@ func getLastImportPath() (string, error) {
 	return filepath.Join(repoRoot, lastImportFilename), nil
 }
 
-func GetLastImportDate(logger *zap.Logger) (time.Time, error) {
+// GetLastImportDate returns the time of the most recent import and the names of the files imported
+// at exactly that time. The file holds the time on its first line and one file name per line after it.
+func GetLastImportDate(logger *zap.Logger) (time.Time, []string, error) {
 	filePath, err := getLastImportPath()
 	if err != nil {
-		return time.Time{}, err
+		return time.Time{}, nil, err
 	}
 
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			logger.Debug("Last import date file does not exist, returning default date")
-			return time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), nil
+			return time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), nil, nil
 		}
-		return time.Time{}, err
+		return time.Time{}, nil, err
 	}
 
-	timestamp, err := time.Parse(time.RFC3339, string(data))
+	timestamp, files, err := parseLastImport(string(data))
 	if err != nil {
-		return time.Time{}, err
+		return time.Time{}, nil, err
 	}
-
-	return timestamp, nil
+	return timestamp, files, nil
 }
 
-func SetLastImportDate(t time.Time) error {
+func parseLastImport(data string) (time.Time, []string, error) {
+	lines := strings.Split(strings.ReplaceAll(data, "\r\n", "\n"), "\n")
+	timestamp, err := time.Parse(time.RFC3339, strings.TrimSpace(lines[0]))
+	if err != nil {
+		return time.Time{}, nil, err
+	}
+	var files []string
+	for _, line := range lines[1:] {
+		if name := strings.TrimSpace(line); name != "" {
+			files = append(files, name)
+		}
+	}
+	return timestamp, files, nil
+}
+
+func formatLastImport(t time.Time, files []string) string {
+	return strings.Join(append([]string{t.Format(time.RFC3339)}, files...), "\n") + "\n"
+}
+
+// SetLastImportDate records the time of the most recent import and the names of the files imported at that time.
+func SetLastImportDate(t time.Time, files []string) error {
 	filePath, err := getLastImportPath()
 	if err != nil {
 		return err
@@ -53,6 +75,5 @@ func SetLastImportDate(t time.Time) error {
 		return err
 	}
 
-	data := t.Format(time.RFC3339)
-	return os.WriteFile(filePath, []byte(data), 0644)
+	return os.WriteFile(filePath, []byte(formatLastImport(t, files)), 0644)
 }
